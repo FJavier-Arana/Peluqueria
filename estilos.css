@@ -1,0 +1,311 @@
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&display=swap');
+
+:root {
+    color-scheme: dark;
+    --fondo: #14101a;
+    --panel: #1e1826;
+    --campo: #2a2234;
+    --linea: #3d3349;
+    --texto: #f1ebf5;
+    --suave: #a99bb8;
+    --rosa: #f0559b;
+    --rosa-osc: #d63d84;
+    --rosa-claro: #ff8fc2;
+    --sobre-rosa: #1c0b14;
+    --titulo: 'Oswald', 'Franklin Gothic Medium', 'Arial Narrow', sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body.auth-page {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 96px 16px 32px;
+    background: var(--fondo);
+    color: var(--texto);
+    font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Franja de poste de barbero, en rosa */
+body.auth-page::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 14px;
+    background: repeating-linear-gradient(-45deg,
+        var(--rosa) 0 14px, #f7e8f0 14px 28px, #5b1e45 28px 42px, #f7e8f0 42px 56px);
+}
+
+.auth-wrap {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.auth-wrap.ancho { max-width: 920px; }
+
+.auth-card {
+    background: var(--panel);
+    border: 1px solid var(--linea);
+    border-radius: 12px;
+    padding: 28px 28px 30px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, .45);
+}
+
+.auth-card h2 {
+    margin: 0 0 18px;
+    font: 600 1.7rem/1.2 var(--titulo);
+}
+
+.auth-card label,
+.auth-card .etiqueta {
+    display: block;
+    margin: 16px 0 6px;
+    font-weight: 600;
+    font-size: .92rem;
+    color: var(--rosa-claro);
+}
+
+.auth-card input,
+.auth-card select {
+    display: block;
+    width: 100%;
+    padding: 11px 12px;
+    font: inherit;
+    color: var(--texto);
+    background: var(--campo);
+    border: 1px solid var(--linea);
+    border-radius: 8px;
+}
+
+.auth-card input:focus,
+.auth-card select:focus {
+    outline: 3px solid rgba(240, 85, 155, .35);
+    border-color: var(--rosa);
+}
+
+.auth-card button:focus-visible,
+.auth-card .btn:focus-visible {
+    outline: 3px solid rgba(240, 85, 155, .5);
+    outline-offset: 2px;
+}
+
+.auth-card input::placeholder { color: #7d6f8c; }
+.auth-card option:disabled { color: #6f6380; }
+
+/* Horas libres: botones elegibles */
+.horas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 8px;
+}
+
+.auth-card label.hora { margin: 0; color: var(--texto); }
+
+.auth-card .hora input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.hora span {
+    display: block;
+    padding: 9px 0;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    background: var(--campo);
+    border: 1px solid var(--linea);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+}
+
+.hora:hover span { border-color: var(--rosa); }
+
+.auth-card .hora input:checked + span {
+    background: var(--rosa);
+    border-color: var(--rosa);
+    color: var(--sobre-rosa);
+    font-weight: 600;
+}
+
+.auth-card .hora input:focus-visible + span {
+    outline: 3px solid rgba(240, 85, 155, .5);
+    outline-offset: 2px;
+}
+
+.horas-aviso {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 12px 14px;
+    color: var(--suave);
+    font-size: .92rem;
+    border: 1px dashed var(--linea);
+    border-radius: 8px;
+}
+
+/* Botones */
+.auth-card button,
+.auth-card .btn {
+    display: inline-block;
+    padding: 11px 18px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--rosa);
+    color: var(--sobre-rosa);
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s;
+}
+
+.auth-card button:hover,
+.auth-card .btn:hover { background: var(--rosa-claro); }
+
+.auth-card .btn-sec {
+    background: transparent;
+    color: var(--rosa-claro);
+    box-shadow: inset 0 0 0 1px var(--rosa);
+}
+
+.auth-card .btn-sec:hover { background: var(--rosa); color: var(--sobre-rosa); }
+
+.auth-card .btn-peligro {
+    background: transparent;
+    color: #ff8a9a;
+    box-shadow: inset 0 0 0 1px #ff8a9a;
+}
+
+.auth-card .btn-peligro:hover { background: #ff8a9a; color: var(--sobre-rosa); }
+
+.auth-card .btn-sm { padding: 6px 12px; font-size: .88rem; }
+
+form.auth-card > button { width: 100%; margin-top: 24px; }
+
+/* Mensajes */
+.form-message {
+    margin: 0;
+    padding: 10px 14px;
+    border-left: 4px solid;
+    border-radius: 8px;
+    font-size: .95rem;
+}
+
+.form-message.error { background: #3a1822; border-color: #ff6b81; color: #ffc2cb; }
+.form-message.success { background: #17301f; border-color: #5fcf8a; color: #bdf0d0; }
+
+.auth-card .form-message { margin-bottom: 14px; }
+
+/* Enlaces bajo la tarjeta */
+.auth-footer {
+    margin: 0;
+    text-align: center;
+    color: var(--suave);
+    font-size: .95rem;
+}
+
+.auth-footer a { color: var(--rosa-claro); text-underline-offset: 3px; }
+.auth-footer a:hover { color: #fff; }
+.auth-footer a + a { margin-left: 18px; }
+
+/* Panel de peluquero */
+.nota { margin: -8px 0 8px; color: var(--suave); font-size: .92rem; }
+.vacio { margin: 0; color: var(--suave); }
+
+.tabla { overflow-x: auto; }
+.tabla table { width: 100%; min-width: 640px; border-collapse: collapse; }
+
+.tabla th {
+    padding: 8px 10px;
+    text-align: left;
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--suave);
+    border-bottom: 2px solid var(--rosa);
+}
+
+.tabla td { padding: 12px 10px; border-bottom: 1px solid var(--linea); vertical-align: middle; }
+.tabla small { color: var(--suave); }
+
+.acciones { display: flex; align-items: center; gap: 8px; }
+.acciones form { margin: 0; }
+form > .acciones { margin-top: 24px; }
+
+.precios {
+    display: grid;
+    grid-template-columns: 1fr 150px;
+    gap: 8px 14px;
+    align-items: center;
+}
+
+.auth-card .precios label { margin: 0; color: var(--texto); }
+.precios input { text-align: right; }
+
+@media (max-width: 480px) {
+    body.auth-page { padding-top: 84px; }
+    .barra { padding: 10px 14px; }
+    .barra span { display: none; }
+    .auth-card { padding: 22px 18px 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-card button, .auth-card .btn, .hora span { transition: none; }
+}
+
+/* Barra superior: botón de cerrar sesión arriba a la derecha */
+.barra {
+    position: fixed;
+    top: 14px;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 24px;
+    background: rgba(20, 16, 26, .9);
+    border-bottom: 1px solid var(--linea);
+    backdrop-filter: blur(6px);
+}
+
+.barra span { color: var(--suave); font-size: .92rem; }
+
+.barra .btn-salir {
+    padding: 7px 16px;
+    border-radius: 8px;
+    color: var(--rosa-claro);
+    font-size: .92rem;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: inset 0 0 0 1px var(--rosa);
+    transition: background .15s, color .15s;
+}
+
+.barra .btn-salir:hover { background: var(--rosa); color: var(--sobre-rosa); }
+
+.barra .btn-salir:focus-visible {
+    outline: 3px solid rgba(240, 85, 155, .5);
+    outline-offset: 2px;
+}
+
+/* Botón de ancho completo dentro de una tarjeta */
+.auth-card .btn-block { display: block; width: 100%; margin-top: 10px; }
+
+/* Citas pasadas, atenuadas */
+.pasadas td { color: var(--suave); }
+
+@media (prefers-reduced-motion: reduce) {
+    .barra .btn-salir { transition: none; }
+}

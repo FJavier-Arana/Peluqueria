@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Iniciar sesión</title>
+    <link rel="stylesheet" href="estilos.css">
+    <link rel="stylesheet" href="login.css">
+</head>
+<body class="auth-page">
+    <main class="auth-wrap">
+    <form method="post" action="login2.php" class="auth-card">
+        <h2>Iniciar sesión</h2>
+        <label for="usuario">Usuario</label>
+        <input id="usuario" type="text" name="usuario" maxlength="50" required>
+        
+        <label for="clave">Contraseña</label>
+        
+        <input id="clave" type="password" name="clave" maxlength="50" required>
+        
+        <button type="submit">Iniciar sesión</button>
+    </form>
+    <p class="auth-footer"><a href="registro.php">¿No tienes cuenta? Crear cuenta</a></p>
+    </main>
+</body>
+</html>

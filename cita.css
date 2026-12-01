@@ -1,0 +1,33 @@
+/* Solo añade lo que falta respecto a login.css / estilos.css */
+
+.auth-card select,
+.auth-card input[type="date"] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    margin: 4px 0 14px;
+    font: inherit;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background: #fff;
+}
+
+.auth-card select option:disabled {
+    color: #aaa;
+}
+
+.form-message {
+    padding: 10px 12px;
+    border-radius: 6px;
+    margin: 0 0 14px;
+}
+
+.form-message.error {
+    background: #fdecea;
+    color: #b3261e;
+}
+
+.form-message.success {
+    background: #e6f4ea;
+    color: #1e6b34;
+}
