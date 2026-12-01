@@ -114,6 +114,7 @@ try {
 
     <title>Iniciar sesión</title>
 
+    <link rel="stylesheet" href="estilos.css">
     <link rel="stylesheet" href="login.css">
 
 </head>
