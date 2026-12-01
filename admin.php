@@ -36,6 +36,75 @@ $precios = $q->fetchAll(PDO::FETCH_KEY_PAIR); // id_pelado => precio
 
 $accion = $_POST['accion'] ?? '';
 
+if ($accion === 'cerrar_dia') {
+    $fechaCierre = (string) ($_POST['fecha_cierre'] ?? '');
+    $fechaValida = DateTime::createFromFormat('!Y-m-d', $fechaCierre);
+    if (!$fechaValida || $fechaValida->format('Y-m-d') !== $fechaCierre || $fechaCierre < date('Y-m-d')) {
+        $error = 'Elige una fecha válida de hoy en adelante.';
+    } else {
+        $reservas = $pdo->prepare('SELECT COUNT(*) FROM cita WHERE id_peluquero = ? AND DATE(fecha_cita) = ? AND fecha_cita >= ?');
+        $reservas->execute([$idP, $fechaCierre, date('Y-m-d H:i:s')]);
+        if ((int) $reservas->fetchColumn() > 0) {
+            $error = 'Ese día tiene citas reservadas. Reprográmalas antes de cerrarlo.';
+        } else {
+            $pdo->prepare('INSERT INTO cierre_peluquero (id_peluquero, fecha) VALUES (?, ?) ON DUPLICATE KEY UPDATE fecha = VALUES(fecha)')->execute([$idP, $fechaCierre]);
+            volver('Día cerrado; no se ofrecerán horas en esa fecha.');
+        }
+    }
+}
+
+if ($accion === 'abrir_dia') {
+    $pdo->prepare('DELETE FROM cierre_peluquero WHERE id_peluquero = ? AND fecha = ?')->execute([$idP, (string) ($_POST['fecha_cierre'] ?? '')]);
+    volver('Cierre eliminado.');
+}
+
+if ($accion === 'guardar_horario') {
+    $horariosValidos = [];
+    foreach (DIAS_SEMANA as $dia => $nombreDia) {
+        $rangosDia = [];
+        foreach (['manana', 'tarde'] as $turno) {
+            $desde = trim((string) ($_POST[$turno . '_inicio'][$dia] ?? ''));
+            $hasta = trim((string) ($_POST[$turno . '_fin'][$dia] ?? ''));
+            if ($desde === '' && $hasta === '') continue;
+            if (!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $desde)
+                || !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $hasta)
+                || $desde >= $hasta
+                || ((int) substr($hasta, 3, 2)) % INTERVALO_MIN !== 0
+                || ((int) substr($desde, 3, 2)) % INTERVALO_MIN !== 0
+                || ($turno === 'manana' && $hasta > '12:00')
+                || ($turno === 'tarde' && $desde < '12:00')) {
+                $error = 'Revisa ' . strtolower($nombreDia) . ': el tramo de mañana debe acabar antes de las 12:00 y el de tarde empezar desde las 12:00; usa intervalos de 30 minutos.';
+                break 2;
+            }
+            $rangosDia[$turno . '_inicio'] = $desde . ':00';
+            $rangosDia[$turno . '_fin'] = $hasta . ':00';
+        }
+        if ($rangosDia) $horariosValidos[$dia] = $rangosDia;
+    }
+    if ($error === '') {
+        try {
+            $pdo->beginTransaction();
+            $pdo->prepare('DELETE FROM disponibilidad_peluquero WHERE id_peluquero = ?')->execute([$idP]);
+            $guardar = $pdo->prepare('INSERT INTO disponibilidad_peluquero (id_peluquero, dia_semana, manana_inicio, manana_fin, tarde_inicio, tarde_fin) VALUES (?, ?, ?, ?, ?, ?)');
+            foreach ($horariosValidos as $dia => $r) {
+                $guardar->execute([$idP, $dia, $r['manana_inicio'] ?? null, $r['manana_fin'] ?? null, $r['tarde_inicio'] ?? null, $r['tarde_fin'] ?? null]);
+            }
+            $pdo->commit();
+            volver('Disponibilidad guardada.');
+        } catch (Throwable $ex) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            $error = 'No se pudo guardar la disponibilidad.';
+        }
+    }
+}
+
+$horariosActuales = $pdo->prepare('SELECT dia_semana, TIME_FORMAT(manana_inicio, "%H:%i") AS manana_inicio, TIME_FORMAT(manana_fin, "%H:%i") AS manana_fin, TIME_FORMAT(tarde_inicio, "%H:%i") AS tarde_inicio, TIME_FORMAT(tarde_fin, "%H:%i") AS tarde_fin FROM disponibilidad_peluquero WHERE id_peluquero = ?');
+$horariosActuales->execute([$idP]);
+$horariosActuales = $horariosActuales->fetchAll(PDO::FETCH_UNIQUE);
+$cierres = $pdo->prepare('SELECT fecha FROM cierre_peluquero WHERE id_peluquero = ? AND fecha >= ? ORDER BY fecha');
+$cierres->execute([$idP, date('Y-m-d')]);
+$cierres = $cierres->fetchAll(PDO::FETCH_COLUMN);
+
 if ($accion === 'eliminar') {
 
     $pdo->prepare("DELETE FROM cita WHERE id_cita = ? AND id_peluquero = ?")
@@ -56,7 +125,7 @@ if ($accion === 'guardar_cita') {
 
     } else {
 
-        [$dt, $error] = validarFechaHora(trim($_POST['fecha'] ?? ''), trim($_POST['hora'] ?? ''), $horas);
+        [$dt, $error] = validarFechaHora($pdo, $idP, trim($_POST['fecha'] ?? ''), trim($_POST['hora'] ?? ''));
 
         if ($dt) {
 
@@ -95,7 +164,7 @@ if ($accion === 'crear_cita') {
 
     } else {
 
-        [$dt, $error] = validarFechaHora(trim($_POST['fecha'] ?? ''), trim($_POST['hora'] ?? ''), $horas);
+        [$dt, $error] = validarFechaHora($pdo, $idP, trim($_POST['fecha'] ?? ''), trim($_POST['hora'] ?? ''));
 
         if ($dt) {
 
@@ -218,6 +287,7 @@ $clientes = $pdo->query("SELECT id_user, nombre_user, numero_user FROM usuario O
 
         <?php if ($citaEdit): ?>
         <form method="post" action="admin.php?editar=<?= $editarId ?>" class="auth-card">
+            <?php csrfField(); ?>
 
             <h2>Modificar cita de <?= e($citaEdit['nombre_user']) ?></h2>
 
@@ -282,6 +352,7 @@ $clientes = $pdo->query("SELECT id_user, nombre_user, numero_user FROM usuario O
                                     <div class="acciones">
                                         <a class="btn btn-sec btn-sm" href="admin.php?editar=<?= (int) $c['id_cita'] ?>">Modificar</a>
                                         <form method="post" action="admin.php" onsubmit="return confirm('¿Eliminar esta cita?')">
+                                            <?php csrfField(); ?>
                                             <input type="hidden" name="accion" value="eliminar">
                                             <input type="hidden" name="id_cita" value="<?= (int) $c['id_cita'] ?>">
                                             <button type="submit" class="btn-peligro btn-sm">Eliminar</button>
@@ -299,6 +370,7 @@ $clientes = $pdo->query("SELECT id_user, nombre_user, numero_user FROM usuario O
         </section>
 
         <form method="post" action="admin.php" class="auth-card">
+            <?php csrfField(); ?>
 
             <h2>Nueva cita</h2>
             <p class="nota">Para clientes que piden cita por teléfono o en el local. El cliente debe estar registrado.</p>
@@ -336,6 +408,61 @@ $clientes = $pdo->query("SELECT id_user, nombre_user, numero_user FROM usuario O
         </form>
 
         <form method="post" action="admin.php" class="auth-card">
+            <?php csrfField(); ?>
+            <h2>Mi disponibilidad semanal</h2>
+            <p class="nota">Configura un tramo de mañana y otro de tarde por día. Cada rango ofrece citas cada 30 minutos hasta antes de la hora final. Deja ambos vacíos si ese día no trabajas.</p>
+            <input type="hidden" name="accion" value="guardar_horario">
+            <div class="disponibilidad-semana">
+                <?php foreach (DIAS_SEMANA as $dia => $nombreDia): $h = $horariosActuales[$dia] ?? []; ?>
+                    <div class="disponibilidad-dia">
+                        <strong><?= e($nombreDia) ?></strong>
+                        <label>Mañana
+                            <span><input aria-label="Inicio mañana <?= e($nombreDia) ?>" type="time" step="1800" name="manana_inicio[<?= $dia ?>]" value="<?= e($h['manana_inicio'] ?? '') ?>" placeholder="09:00">
+                            a
+                            <input aria-label="Fin mañana <?= e($nombreDia) ?>" type="time" step="1800" name="manana_fin[<?= $dia ?>]" value="<?= e($h['manana_fin'] ?? '') ?>" placeholder="12:00"></span>
+                        </label>
+                        <label>Tarde
+                            <span><input aria-label="Inicio tarde <?= e($nombreDia) ?>" type="time" step="1800" name="tarde_inicio[<?= $dia ?>]" value="<?= e($h['tarde_inicio'] ?? '') ?>" placeholder="16:00">
+                            a
+                            <input aria-label="Fin tarde <?= e($nombreDia) ?>" type="time" step="1800" name="tarde_fin[<?= $dia ?>]" value="<?= e($h['tarde_fin'] ?? '') ?>" placeholder="20:00"></span>
+                        </label>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <button type="submit">Guardar disponibilidad</button>
+        </form>
+
+        <section class="auth-card">
+            <h2>Cierres puntuales</h2>
+            <p class="nota">Cierra una fecha concreta aunque normalmente trabajes ese día. No se mostrarán horas disponibles.</p>
+            <form method="post" action="admin.php">
+                <?php csrfField(); ?>
+                <input type="hidden" name="accion" value="cerrar_dia">
+                <label for="fecha_cierre">Fecha que no estarás disponible</label>
+                <input id="fecha_cierre" type="date" name="fecha_cierre" min="<?= date('Y-m-d') ?>" required>
+                <button type="submit">Cerrar día</button>
+            </form>
+            <?php if ($cierres): ?>
+                <ul>
+                    <?php foreach ($cierres as $fechaCierre): ?>
+                        <li>
+                            <?= e((new DateTime($fechaCierre))->format('d/m/Y')) ?>
+                            <form method="post" action="admin.php" style="display:inline">
+                                <?php csrfField(); ?>
+                                <input type="hidden" name="accion" value="abrir_dia">
+                                <input type="hidden" name="fecha_cierre" value="<?= e($fechaCierre) ?>">
+                                <button type="submit" class="btn-sec btn-sm">Quitar cierre</button>
+                            </form>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php else: ?>
+                <p>No tienes cierres pendientes.</p>
+            <?php endif; ?>
+        </section>
+
+        <form method="post" action="admin.php" class="auth-card">
+            <?php csrfField(); ?>
 
             <h2>Mis precios</h2>
             <p class="nota">Pon tu precio en euros para cada servicio. Si lo dejas vacío, no lo ofreces.</p>

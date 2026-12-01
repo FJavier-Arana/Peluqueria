@@ -11,9 +11,8 @@ $ahora      = new DateTime();
 $hoy        = $ahora->format('Y-m-d');
 $horaActual = $ahora->format('H:i');
 
-// Si hoy ya no quedan huecos, el primer día elegible es mañana
-$quedanHoy = array_filter($horas, fn($h) => $h > $horaActual);
-$fechaMin  = $quedanHoy ? $hoy : (new DateTime('tomorrow'))->format('Y-m-d');
+// Cada peluquero tiene su propio horario; los huecos concretos los filtra el servidor.
+$fechaMin = $hoy;
 
 $error = '';
 $ok = $_SESSION['flash_ok'] ?? '';
@@ -67,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
 
         // Validación real: formato, hora del horario y que sea en el futuro
-        [$fechaHora, $error] = validarFechaHora($fecha, $hora, $horas);
+        [$fechaHora, $error] = validarFechaHora($pdo, $idPeluquero, $fecha, $hora);
 
         if ($fechaHora) {
 
@@ -128,6 +127,7 @@ $esAdmin = (bool) peluqueroDeSesion($pdo);
     <main class="auth-wrap">
 
         <form method="post" action="sesion_iniciada.php" class="auth-card">
+            <?php csrfField(); ?>
 
             <h2>Pedir cita</h2>
 

@@ -11,7 +11,6 @@ if (!isset($_SESSION['id_user'])) {
 
 echo json_encode(horasLibres(
     $pdo,
-    $horas,
     (int) ($_GET['id_peluquero'] ?? 0),
     (string) ($_GET['fecha'] ?? ''),
     (int) ($_GET['excluir'] ?? 0)

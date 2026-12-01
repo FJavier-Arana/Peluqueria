@@ -252,11 +252,20 @@ form > .acciones { margin-top: 24px; }
 .auth-card .precios label { margin: 0; color: var(--texto); }
 .precios input { text-align: right; }
 
+.disponibilidad-semana { display: grid; gap: 12px; }
+.disponibilidad-dia { display: grid; grid-template-columns: 80px 1fr 1fr; gap: 10px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--linea); }
+.disponibilidad-dia > strong { color: var(--texto); }
+.disponibilidad-dia label { display: grid; gap: 5px; margin: 0; font-size: .9rem; }
+.disponibilidad-dia label span { display: flex; align-items: center; gap: 6px; }
+.disponibilidad-dia input[type="time"] { min-width: 0; width: 100%; padding: 8px 4px; }
+
 @media (max-width: 480px) {
     body.auth-page { padding-top: 84px; }
     .barra { padding: 10px 14px; }
     .barra span { display: none; }
     .auth-card { padding: 22px 18px 24px; }
+    .disponibilidad-dia { grid-template-columns: 1fr 1fr; }
+    .disponibilidad-dia > strong { grid-column: 1 / -1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

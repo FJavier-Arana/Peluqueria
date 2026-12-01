@@ -1,21 +1,12 @@
 <?php
-session_start();
-
-$dsn = 'mysql:host=localhost;dbname=peluqueria;charset=utf8mb4';
-$dbUsuario = 'root';
-$dbClave = '';
+require 'config.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: login.php');
+    header('Location: login.html');
     exit;
 }
 
 try {
-
-    $pdo = new PDO($dsn, $dbUsuario, $dbClave, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-    ]);
 
     $usuario = trim($_POST['usuario'] ?? '');
     $clave = $_POST['clave'] ?? '';
@@ -79,11 +70,17 @@ try {
             }
 
             if ($claveCorrecta) {
+                if (!$esHash) {
+                    $upgrade = $pdo->prepare('UPDATE usuario SET contraseña_user = ? WHERE id_user = ?');
+                    $upgrade->execute([password_hash($clave, PASSWORD_DEFAULT), $usuarioBD['id_user']]);
+                }
 
                 /*
                  * Guardamos los datos necesarios en la sesión.
                  */
-                $_SESSION['id_user'] = $usuarioBD['id_user'];
+                session_regenerate_id(true);
+                unset($_SESSION['csrf_token']);
+                $_SESSION['id_user'] = (int) $usuarioBD['id_user'];
                 $_SESSION['usuario'] = $usuarioBD['nombre_user'];
                 $_SESSION['numero_user'] = $usuarioBD['numero_user'];
 
@@ -124,6 +121,7 @@ try {
     <main class="auth-wrap">
 
         <form method="post" action="login2.php" class="auth-card">
+            <?php csrfField(); ?>
 
             <h2>Iniciar sesión</h2>
 

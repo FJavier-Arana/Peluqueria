@@ -89,6 +89,28 @@ INSERT INTO `peluquero` (`id_peluquero`, `nombre_peluquero`, `id_user`) VALUES
 -- Estructura de tabla para la tabla `peluquero_pelado`
 --
 
+-- Disponibilidad semanal en dos turnos independientes por peluquero.
+CREATE TABLE `disponibilidad_peluquero` (
+  `id_peluquero` int(11) NOT NULL,
+  `dia_semana` tinyint(1) NOT NULL,
+  `manana_inicio` time DEFAULT NULL,
+  `manana_fin` time DEFAULT NULL,
+  `tarde_inicio` time DEFAULT NULL,
+  `tarde_fin` time DEFAULT NULL,
+  PRIMARY KEY (`id_peluquero`, `dia_semana`),
+  CONSTRAINT `disponibilidad_peluquero_ibfk_1` FOREIGN KEY (`id_peluquero`) REFERENCES `peluquero` (`id_peluquero`) ON DELETE CASCADE,
+  CONSTRAINT `chk_disponibilidad_dia` CHECK (`dia_semana` BETWEEN 1 AND 7)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Cierres puntuales para vacaciones, asuntos personales, etc.
+CREATE TABLE `cierre_peluquero` (
+  `id_peluquero` int(11) NOT NULL,
+  `fecha` date NOT NULL,
+  PRIMARY KEY (`id_peluquero`, `fecha`),
+  CONSTRAINT `cierre_peluquero_ibfk_1` FOREIGN KEY (`id_peluquero`) REFERENCES `peluquero` (`id_peluquero`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
 CREATE TABLE `peluquero_pelado` (
   `id_peluquero` int(11) NOT NULL,
   `id_pelado` int(11) NOT NULL,
@@ -165,7 +187,8 @@ ALTER TABLE `peluquero_pelado`
 -- Indices de la tabla `usuario`
 --
 ALTER TABLE `usuario`
-  ADD PRIMARY KEY (`id_user`);
+  ADD PRIMARY KEY (`id_user`),
+  ADD UNIQUE KEY `nombre_user` (`nombre_user`);
 
 --
 -- AUTO_INCREMENT de las tablas volcadas

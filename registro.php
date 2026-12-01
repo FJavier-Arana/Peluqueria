@@ -1,15 +1,6 @@
 
 <?php
-
-$pdo = new PDO(
-    'mysql:host=localhost;dbname=peluqueria;charset=utf8mb4',
-    'root',
-    '',
-    [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-    ]
-);
+require 'config.php';
 
 $error = '';
 $ok = '';
@@ -22,8 +13,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $clave = $_POST['clave'] ?? '';
     $repetir_clave = $_POST['repetir_clave'] ?? '';
 
-    // Comprobar campos vacíos
-    if (
+    // Validar longitudes antes de consultar/guardar datos.
+    if (strlen($nombre) > 100 || strlen($numero) > 20 || strlen($usuario) > 100) {
+        $error = 'Revisa la longitud del nombre, teléfono o usuario.';
+    } elseif (
         $nombre === '' ||
         $numero === '' ||
         $usuario === '' ||
@@ -33,7 +26,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $error = 'Rellena todos los campos.';
 
-    // Comprobar que las contraseñas coinciden
+    // Comprobar que la contraseña tenga una longitud segura y compatible con bcrypt.
+    } elseif (strlen($clave) < 10 || strlen($clave) > 72) {
+
+        $error = 'La contraseña debe tener entre 10 y 72 caracteres.';
+
     } elseif ($clave !== $repetir_clave) {
 
         $error = 'Las contraseñas no coinciden.';
@@ -112,6 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             action="registro.php"
             class="auth-card"
         >
+            <?php csrfField(); ?>
 
             <h2>Registro</h2>
 
@@ -194,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 id="clave"
                 type="password"
                 name="clave"
-                maxlength="100"
+                maxlength="72"
                 required
             >
 
@@ -207,7 +205,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 id="repetir_clave"
                 type="password"
                 name="repetir_clave"
-                maxlength="100"
+                maxlength="72"
                 required
             >
 

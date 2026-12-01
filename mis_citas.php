@@ -56,7 +56,7 @@ if ($accion === 'guardar') {
 
         } else {
 
-            [$dt, $error] = validarFechaHora(trim($_POST['fecha'] ?? ''), trim($_POST['hora'] ?? ''), $horas);
+            [$dt, $error] = validarFechaHora($pdo, $idPeluquero, trim($_POST['fecha'] ?? ''), trim($_POST['hora'] ?? ''));
 
             if ($dt) {
 
@@ -146,6 +146,7 @@ function tablaCitas(array $citas, string $clase = '', bool $acciones = false): v
                         <div class="acciones">
                             <a class="btn btn-sec btn-sm" href="mis_citas.php?editar=<?= (int) $c['id_cita'] ?>">Modificar</a>
                             <form method="post" action="mis_citas.php" onsubmit="return confirm('¿Cancelar esta cita?')">
+                                <?php csrfField(); ?>
                                 <input type="hidden" name="accion" value="cancelar">
                                 <input type="hidden" name="id_cita" value="<?= (int) $c['id_cita'] ?>">
                                 <button type="submit" class="btn-peligro btn-sm">Cancelar</button>
@@ -190,6 +191,7 @@ function tablaCitas(array $citas, string $clase = '', bool $acciones = false): v
 
         <?php if ($citaEdit): ?>
         <form method="post" action="mis_citas.php?editar=<?= $editarId ?>" class="auth-card">
+            <?php csrfField(); ?>
 
             <h2>Modificar cita</h2>
             <p class="nota">
