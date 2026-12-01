@@ -74,19 +74,49 @@ function horarioPeluquero(PDO $pdo, int $idPeluquero, string $fecha): array
     $cerrado = $pdo->prepare('SELECT 1 FROM cierre_peluquero WHERE id_peluquero = ? AND fecha = ?');
     $cerrado->execute([$idPeluquero, $fecha]);
     if ($cerrado->fetchColumn()) return [];
-    $dia = (int) $dt->format('N');
-    $s = $pdo->prepare('SELECT manana_inicio, manana_fin, tarde_inicio, tarde_fin FROM disponibilidad_peluquero WHERE id_peluquero = ? AND dia_semana = ?');
-    $s->execute([$idPeluquero, $dia]);
-    $rango = $s->fetch();
-    if (!$rango) return [];
+    $consultarHorario = $pdo->prepare('SELECT manana_inicio, manana_fin, tarde_inicio, tarde_fin FROM disponibilidad_peluquero WHERE id_peluquero = ? AND dia_semana = ?');
+    $consultarHorario->execute([$idPeluquero, (int) $dt->format('N')]);
+    $rango = $consultarHorario->fetch() ?: [];
     $horas = [];
-    foreach ([['manana_inicio', 'manana_fin'], ['tarde_inicio', 'tarde_fin']] as [$campoInicio, $campoFin]) {
-        if (empty($rango[$campoInicio]) || empty($rango[$campoFin])) continue;
-        $inicio = (int) substr($rango[$campoInicio], 0, 2) * 60 + (int) substr($rango[$campoInicio], 3, 2);
-        $fin = (int) substr($rango[$campoFin], 0, 2) * 60 + (int) substr($rango[$campoFin], 3, 2);
-        for ($m = $inicio; $m < $fin; $m += INTERVALO_MIN) $horas[] = sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
+    if (!empty($rango['manana_inicio']) && !empty($rango['manana_fin'])) {
+        $horas = array_merge($horas, horasDeRango($rango['manana_inicio'], $rango['manana_fin']));
     }
-    return array_values(array_unique($horas));
+    if (!empty($rango['tarde_inicio']) && !empty($rango['tarde_fin']) && $rango['tarde_fin'] > $rango['tarde_inicio']) {
+        $horas = array_merge($horas, horasDeRango($rango['tarde_inicio'], $rango['tarde_fin']));
+    } elseif (!empty($rango['tarde_inicio']) && !empty($rango['tarde_fin'])) {
+        $horas = array_merge($horas, horasDeRango($rango['tarde_inicio'], '23:59'));
+    }
+
+    // Las horas después de medianoche pertenecen a la fecha seleccionada,
+    // aunque formen parte del turno de tarde del día anterior.
+    $diaAnterior = (clone $dt)->modify('-1 day');
+    $cierreAnterior = $pdo->prepare('SELECT 1 FROM cierre_peluquero WHERE id_peluquero = ? AND fecha = ?');
+    $cierreAnterior->execute([$idPeluquero, $diaAnterior->format('Y-m-d')]);
+    if (!$cierreAnterior->fetchColumn()) {
+        $consultarHorario->execute([$idPeluquero, (int) $diaAnterior->format('N')]);
+        $anterior = $consultarHorario->fetch();
+        if ($anterior && !empty($anterior['tarde_inicio']) && !empty($anterior['tarde_fin']) && $anterior['tarde_fin'] < $anterior['tarde_inicio']) {
+            foreach (horasDeRango($anterior['tarde_inicio'], $anterior['tarde_fin'], true) as $hora) {
+                if ($hora < $anterior['tarde_fin']) $horas[] = $hora;
+            }
+        }
+    }
+    $horas = array_values(array_unique($horas));
+    sort($horas);
+    return $horas;
+}
+
+function horasDeRango(string $inicio, string $fin, bool $cruzaMedianoche = false): array
+{
+    $desde = (int) substr($inicio, 0, 2) * 60 + (int) substr($inicio, 3, 2);
+    $hasta = (int) substr($fin, 0, 2) * 60 + (int) substr($fin, 3, 2);
+    if ($cruzaMedianoche) $hasta += 24 * 60;
+    $horas = [];
+    for ($m = $desde; $m < $hasta; $m += INTERVALO_MIN) {
+        $minutoDia = $m % (24 * 60);
+        $horas[] = sprintf('%02d:%02d', intdiv($minutoDia, 60), $minutoDia % 60);
+    }
+    return $horas;
 }
 
 function validarFechaHora(PDO $pdo, int $idPeluquero, string $fecha, string $hora): array

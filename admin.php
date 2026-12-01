@@ -60,26 +60,29 @@ if ($accion === 'abrir_dia') {
 
 if ($accion === 'guardar_horario') {
     $horariosValidos = [];
-    foreach (DIAS_SEMANA as $dia => $nombreDia) {
+    $gruposHorario = ['semana' => ['nombre' => 'lunes a viernes', 'dias' => [1, 2, 3, 4, 5]], 6 => ['nombre' => 'sábado', 'dias' => [6]], 7 => ['nombre' => 'domingo', 'dias' => [7]]];
+    foreach ($gruposHorario as $grupo => $definicion) {
         $rangosDia = [];
         foreach (['manana', 'tarde'] as $turno) {
-            $desde = trim((string) ($_POST[$turno . '_inicio'][$dia] ?? ''));
-            $hasta = trim((string) ($_POST[$turno . '_fin'][$dia] ?? ''));
+            $desde = trim((string) ($_POST[$turno . '_inicio'][$grupo] ?? ''));
+            $hasta = trim((string) ($_POST[$turno . '_fin'][$grupo] ?? ''));
             if ($desde === '' && $hasta === '') continue;
             if (!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $desde)
                 || !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $hasta)
                 || $desde >= $hasta
                 || ((int) substr($hasta, 3, 2)) % INTERVALO_MIN !== 0
                 || ((int) substr($desde, 3, 2)) % INTERVALO_MIN !== 0
-                || ($turno === 'manana' && $hasta > '12:00')
-                || ($turno === 'tarde' && $desde < '12:00')) {
-                $error = 'Revisa ' . strtolower($nombreDia) . ': el tramo de mañana debe acabar antes de las 12:00 y el de tarde empezar desde las 12:00; usa intervalos de 30 minutos.';
+                || ($turno === 'manana' && $hasta > '14:00')
+                || ($turno === 'tarde' && ($desde < '12:00' || ($hasta < $desde && $hasta > '06:00') || $hasta === $desde))) {
+                $error = 'Revisa el horario de ' . $definicion['nombre'] . ': la mañana puede acabar hasta las 14:00; la tarde empieza desde las 12:00 y, si cruza medianoche, acaba como máximo a las 06:00. Usa intervalos de 30 minutos.';
                 break 2;
             }
             $rangosDia[$turno . '_inicio'] = $desde . ':00';
             $rangosDia[$turno . '_fin'] = $hasta . ':00';
         }
-        if ($rangosDia) $horariosValidos[$dia] = $rangosDia;
+        foreach ($definicion['dias'] as $dia) {
+            if ($rangosDia) $horariosValidos[$dia] = $rangosDia;
+        }
     }
     if ($error === '') {
         try {
@@ -101,6 +104,13 @@ if ($accion === 'guardar_horario') {
 $horariosActuales = $pdo->prepare('SELECT dia_semana, TIME_FORMAT(manana_inicio, "%H:%i") AS manana_inicio, TIME_FORMAT(manana_fin, "%H:%i") AS manana_fin, TIME_FORMAT(tarde_inicio, "%H:%i") AS tarde_inicio, TIME_FORMAT(tarde_fin, "%H:%i") AS tarde_fin FROM disponibilidad_peluquero WHERE id_peluquero = ?');
 $horariosActuales->execute([$idP]);
 $horariosActuales = $horariosActuales->fetchAll(PDO::FETCH_UNIQUE);
+$horarioSemana = [];
+foreach ([1, 2, 3, 4, 5] as $diaLaborable) {
+    if (!empty($horariosActuales[$diaLaborable])) {
+        $horarioSemana = $horariosActuales[$diaLaborable];
+        break;
+    }
+}
 $cierres = $pdo->prepare('SELECT fecha FROM cierre_peluquero WHERE id_peluquero = ? AND fecha >= ? ORDER BY fecha');
 $cierres->execute([$idP, date('Y-m-d')]);
 $cierres = $cierres->fetchAll(PDO::FETCH_COLUMN);
@@ -410,21 +420,25 @@ $clientes = $pdo->query("SELECT id_user, nombre_user, numero_user FROM usuario O
         <form method="post" action="admin.php" class="auth-card">
             <?php csrfField(); ?>
             <h2>Mi disponibilidad semanal</h2>
-            <p class="nota">Configura un tramo de mañana y otro de tarde por día. Cada rango ofrece citas cada 30 minutos hasta antes de la hora final. Deja ambos vacíos si ese día no trabajas.</p>
+            <p class="nota">Lunes a viernes comparten el mismo horario. El sábado y el domingo se configuran por separado. La mañana puede terminar hasta las 14:00; el turno de tarde puede pasar de medianoche hasta las 06:00. Las citas se ofrecen cada 30 minutos y la hora final no se incluye.</p>
             <input type="hidden" name="accion" value="guardar_horario">
             <div class="disponibilidad-semana">
-                <?php foreach (DIAS_SEMANA as $dia => $nombreDia): $h = $horariosActuales[$dia] ?? []; ?>
+                <?php foreach ([
+                    'semana' => ['nombre' => 'Lunes a viernes', 'horario' => $horarioSemana],
+                    6 => ['nombre' => 'Sábado', 'horario' => $horariosActuales[6] ?? []],
+                    7 => ['nombre' => 'Domingo', 'horario' => $horariosActuales[7] ?? []],
+                ] as $grupo => $definicion): $h = $definicion['horario']; ?>
                     <div class="disponibilidad-dia">
-                        <strong><?= e($nombreDia) ?></strong>
+                        <strong><?= e($definicion['nombre']) ?></strong>
                         <label>Mañana
-                            <span><input aria-label="Inicio mañana <?= e($nombreDia) ?>" type="time" step="1800" name="manana_inicio[<?= $dia ?>]" value="<?= e($h['manana_inicio'] ?? '') ?>" placeholder="09:00">
+                            <span><input aria-label="Inicio mañana <?= e($definicion['nombre']) ?>" type="time" step="1800" name="manana_inicio[<?= e($grupo) ?>]" value="<?= e($h['manana_inicio'] ?? '') ?>" placeholder="09:00">
                             a
-                            <input aria-label="Fin mañana <?= e($nombreDia) ?>" type="time" step="1800" name="manana_fin[<?= $dia ?>]" value="<?= e($h['manana_fin'] ?? '') ?>" placeholder="12:00"></span>
+                            <input aria-label="Fin mañana <?= e($definicion['nombre']) ?>" type="time" step="1800" name="manana_fin[<?= e($grupo) ?>]" value="<?= e($h['manana_fin'] ?? '') ?>" placeholder="12:00"></span>
                         </label>
                         <label>Tarde
-                            <span><input aria-label="Inicio tarde <?= e($nombreDia) ?>" type="time" step="1800" name="tarde_inicio[<?= $dia ?>]" value="<?= e($h['tarde_inicio'] ?? '') ?>" placeholder="16:00">
+                            <span><input aria-label="Inicio tarde <?= e($definicion['nombre']) ?>" type="time" step="1800" name="tarde_inicio[<?= e($grupo) ?>]" value="<?= e($h['tarde_inicio'] ?? '') ?>" placeholder="16:00">
                             a
-                            <input aria-label="Fin tarde <?= e($nombreDia) ?>" type="time" step="1800" name="tarde_fin[<?= $dia ?>]" value="<?= e($h['tarde_fin'] ?? '') ?>" placeholder="20:00"></span>
+                            <input aria-label="Fin tarde <?= e($definicion['nombre']) ?>" type="time" step="1800" name="tarde_fin[<?= e($grupo) ?>]" value="<?= e($h['tarde_fin'] ?? '') ?>" placeholder="20:00"></span>
                         </label>
                     </div>
                 <?php endforeach; ?>
